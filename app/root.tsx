@@ -11,12 +11,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link
           rel="icon"
-          href="/favicon-light.svg"
+          href={`${import.meta.env.BASE_URL}favicon-light.svg`}
           media="(prefers-color-scheme: light)"
         />
         <link
           rel="icon"
-          href="/favicon-dark.svg"
+          href={`${import.meta.env.BASE_URL}favicon-dark.svg`}
           media="(prefers-color-scheme: dark)"
         />
         <Meta />
