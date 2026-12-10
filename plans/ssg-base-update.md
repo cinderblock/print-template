@@ -1,0 +1,173 @@
+# print-template: catch up with ssg-base
+
+Plan path: `plans/ssg-base-update.md`
+
+## Goal
+
+Bring print-template up to date with `cinderblock/ssg-base` master `c1faa1f`,
+adopting what fits a print-template site and skipping or adapting what clashes.
+Requested by Cameron on 2026-12-10 (via an orchestrating T3 thread).
+
+## Environment
+
+- Worktree `C:\Users\camer\.t3\worktrees\print-template\ssg-base-update-4ce12e9743c08d85`,
+  branch `ssg-base-update`, from local `master` (`34c6192`).
+- Template (read only): `C:\Users\camer\git\Personal Projects\ssg-base`; its
+  `plans/template-modernization.md`, `plans/image-optimisation.md`, and
+  `plans/workers-static-assets.md` explain each change.
+- Repo `cinderblock/print-template` is **public**. Nothing business-related
+  goes in it.
+- Heavy work runs through `~/.srm/bin/srmctl run`.
+
+## Is it built from ssg-base?
+
+Yes: the first commit is `b6649ec Scaffold from cinderblock/ssg-base`, and the
+layout (`app/root.tsx`, `routes/404.tsx`, oxfmt, lefthook, Playwright config)
+is the template's.
+
+## How it's hosted today
+
+**GitHub Pages**, project page at https://cinderblock.github.io/print-template/
+(`build_type: workflow`, no custom domain). `.github/workflows/deploy.yml`
+builds with `BASE_PATH=/print-template/` and deploys with
+`actions/deploy-pages`. There is no Cloudflare config: nothing in
+`ops/cloudflare/config/**` mentions print-template.
+
+## Decisions
+
+### Adopted
+
+- **`.gitattributes` `* text=auto eol=lf`**: oxfmt enforces LF, so a Windows
+  worktree with `core.autocrlf=true` otherwise fails `fmt:check` everywhere.
+- **Real 404**: prerender the `"*"` route at `/404` and move it to
+  `build/client/404.html`. GitHub Pages serves a site's `404.html` with a 404
+  status for unknown paths, just as Workers does. Replaces the workflow's
+  `cp index.html 404.html` (which served the home page's HTML for every
+  unknown path).
+- **`scripts/check-build.ts`** after `react-router build`: 404 check plus the
+  image checks, unchanged except for comments naming GitHub Pages.
+- **Dependencies at current versions** (the template's set plus this
+  project's), including TypeScript 7 and `@types/bun` (for `check-build.ts`).
+- **`resolve.tsconfigPaths`** in Vite replaces the hand-written `~` alias.
+- **`@fontsource-variable/inter/index.css`** import, which `vite/client` types
+  as CSS; deletes `app/globals.d.ts`.
+- **Generated `Route` types** for the 404 page's `meta` (the template's file).
+- **Image pipeline**: `vite-imagetools` `?picture` preset, `app/images.d.ts`,
+  `<Picture>`, and its component tests. The site has no raster images today
+  (only SVG favicons and an inline SVG mark), so nothing uses `<Picture>` yet;
+  the infrastructure is there so the build check's advice ("use `<Picture>`
+  with a `?picture` import") is actionable when a template gains a photo or
+  logo. The global `img` rule already matches the template's.
+- **CI action versions**: `checkout@v7`, `upload-artifact@v7` (Playwright
+  report on failure), `upload-pages-artifact@v5`, `deploy-pages@v5`.
+
+### Adapted
+
+- **CI checks, Pages deploys from Actions.** The template's CI deploys nothing
+  because Cloudflare builds from git. GitHub Pages has no git-connected
+  builder, so the workflow (renamed `ci.yml`) has a `ci` job on every push and
+  pull request, and a `pages` job that builds and deploys only on a push to
+  `master`, after `ci` passes. Pull requests now get checks, which they didn't.
+- **Basename flattening moved into `buildEnd`.** With `BASE_PATH` set, React
+  Router writes pages under `build/client/print-template/`; the workflow used
+  to copy them into `_site/`. `react-router.config.ts` now moves them up to
+  `build/client/` itself, so `build/client` is exactly what deploys in both
+  modes and `check-build.ts` checks the real artifact. The workflow's assemble
+  step, the `.svg` copy, and the `_site/` ignore go away.
+- **Prerender list**: `getStaticPaths()` (static routes) plus each
+  `/template/:id` (dynamic, so `getStaticPaths` can't list them) plus `/404`.
+
+### Skipped
+
+- **Workers static assets** (`wrangler.jsonc`, `public/_headers`,
+  `bun run preview` = `wrangler dev`, the `hosting` Playwright project, the
+  README's Workers section). The site is on GitHub Pages, which ignores
+  `_headers` and has no `not_found_handling`/`html_handling` settings, so
+  adopting them now would test a host the site doesn't use. `bun run preview`
+  stays `vite preview`. The cutover is written up below for when Cameron
+  wants it.
+- **Icons and social meta** (`app/site.ts`, `pageMeta()`, `bun run icons`,
+  `og.png`, apple-touch-icon): the project has its own branded light/dark
+  favicons, and `pageMeta()` needs a production origin with canonical URLs,
+  which would change with a cutover. Worth doing with the cutover.
+- **Port 5173** for the dev server: the template keeps it too (noted there as
+  out of scope); left for a template-level fix.
+
+## Workers cutover (not applied; needs Cameron)
+
+Nothing here is applied. Cameron picks the hostname; it's `<host>` below.
+Blocking question: open question 1.
+
+1. **This repo** (one commit, merged only after step 3 serves the site):
+   - add the template's `wrangler.jsonc` with `"name": "print-template"`,
+     `public/_headers`, `tests/hosting.spec.ts`, the `hosting` Playwright
+     project, `wrangler` dev dependency, `preview: wrangler dev`,
+     `deploy: wrangler deploy`, `.wrangler/` in `.gitignore`;
+   - drop `BASE_PATH` (`basename`, Vite `base`, the flattening in `buildEnd`)
+     and the workflow's `pages` job;
+   - README Deployment section from the template.
+2. **ops** (`cloudflare/config/projects/print-template.yaml`, new file; or an
+   entry in the zone's existing file, e.g. `isozilla/tacklind.yaml` for a
+   `tacklind.com` subdomain):
+
+   ```diff
+   +# yaml-language-server: $schema=../schema.json
+   +# Print Template: print onto envelopes and labels from the browser
+   +# (cinderblock/print-template). Static site on Workers static assets,
+   +# deployed by Workers Builds from the repo's master; ops provisions the
+   +# empty worker and routes the domain to it.
+   +
+   +- domain: <host>
+   +  worker:
+   +    name: print-template
+   +    external: true
+   +    provision: true
+   ```
+
+   (Add `www: redirect` only if `<host>` is an apex domain.)
+3. **Cloudflare dashboard** (after ops is applied):
+   1. https://github.com/settings/installations → **Configure** on
+      Cloudflare Workers and Pages → make sure `cinderblock/print-template`
+      has access.
+   2. `https://dash.cloudflare.com/<account-id>/workers/services/view/print-template/production/settings`
+      → **Build** → **Connect**: Git account `cinderblock`, repository
+      `print-template`, production branch `master`, build command
+      `bun run build`, deploy command `bunx wrangler deploy`, Previews
+      builds on with preview command `bunx wrangler preview`, path `/`,
+      the account's Workers Builds token, no variables, build caching on.
+   3. Push to `master`; check `https://<host>/` is 200 and
+      `https://<host>/nope` is 404.
+4. **GitHub Pages**: once `<host>` serves, either keep Pages as a mirror or
+   turn it off (repo Settings → Pages). If off, the old URL 404s; there is no
+   redirect from `github.io`.
+
+Merging this branch doesn't affect a cutover or the live site: it keeps the
+GitHub Pages deploy and only changes how the artifact is assembled (verified
+locally below).
+
+## Steps
+
+1. [x] Confirm the template origin and hosting.
+2. [ ] `.gitattributes`; renormalise.
+3. [ ] Dependencies to current; `tsconfigPaths`; fontsource import; 404 types.
+4. [ ] Real 404 + `check-build.ts` + `buildEnd` flattening.
+5. [ ] Image pipeline + `<Picture>` + tests.
+6. [ ] CI workflow.
+7. [ ] README.
+8. [ ] Checks: fmt:check, typecheck, build (root and `BASE_PATH`), test.
+9. [ ] Ask before pushing.
+
+## Findings
+
+## Open questions
+
+1. Move to Workers static assets? If yes, which hostname? (Recommendation:
+   yes, on a `tacklind.com` subdomain of Cameron's choosing; it gives a real
+   origin for canonical URLs and drops the `/print-template/` subpath.)
+2. Push `ssg-base-update` and merge to `master`? Merging deploys to GitHub
+   Pages through the new workflow.
+
+## Things not to do
+
+- Don't touch Cloudflare, ops, ssg-base, or the live site.
+- Don't push without asking.
