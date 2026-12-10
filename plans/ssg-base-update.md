@@ -102,7 +102,10 @@ Blocking question: open question 1.
    - add the template's `wrangler.jsonc` with `"name": "print-template"`,
      `public/_headers`, `tests/hosting.spec.ts`, the `hosting` Playwright
      project, `wrangler` dev dependency, `preview: wrangler dev`,
-     `deploy: wrangler deploy`, `.wrangler/` in `.gitignore`;
+     `deploy: wrangler deploy`, `.wrangler/` in `.gitignore`. Take
+     `_headers` and `hosting.spec.ts` from ssg-base `18c40d7` or later: no
+     `immutable` rule for `/assets/*` (it also pinned the 404 of a missing
+     asset for a year), and the 304-revalidation test in its place;
    - drop `BASE_PATH` (`basename`, Vite `base`, the flattening in `buildEnd`)
      and the workflow's `pages` job;
    - README Deployment section from the template.
