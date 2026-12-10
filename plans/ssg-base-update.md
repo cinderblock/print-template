@@ -125,6 +125,7 @@ Blocking question: open question 1.
    ```
 
    (Add `www: redirect` only if `<host>` is an apex domain.)
+
 3. **Cloudflare dashboard** (after ops is applied):
    1. https://github.com/settings/installations → **Configure** on
       Cloudflare Workers and Pages → make sure `cinderblock/print-template`
@@ -148,16 +149,45 @@ locally below).
 ## Steps
 
 1. [x] Confirm the template origin and hosting.
-2. [ ] `.gitattributes`; renormalise.
-3. [ ] Dependencies to current; `tsconfigPaths`; fontsource import; 404 types.
-4. [ ] Real 404 + `check-build.ts` + `buildEnd` flattening.
-5. [ ] Image pipeline + `<Picture>` + tests.
-6. [ ] CI workflow.
-7. [ ] README.
-8. [ ] Checks: fmt:check, typecheck, build (root and `BASE_PATH`), test.
-9. [ ] Ask before pushing.
+2. [x] `.gitattributes` (`cd70b9f`).
+3. [x] Side fix: favicons under the base path (`1351e0f`).
+4. [x] Dependencies, `tsconfigPaths`, fontsource import, 404 types, image
+       pipeline (`f807f46`).
+5. [x] Real 404, `check-build.ts`, `buildEnd` flattening, CI workflow,
+       README.
+6. [x] Checks: fmt:check, typecheck, build at root and with `BASE_PATH`
+       (both pass the build check), Playwright 48 tests in Chromium,
+       Firefox, and WebKit.
+7. [ ] **Current:** Cameron: push and merge? Workers cutover?
 
 ## Findings
+
+- **Live favicons were broken**: the site linked `/favicon-*.svg`, which on
+  the project page is `cinderblock.github.io/favicon-*.svg` (404). Now
+  `${import.meta.env.BASE_URL}favicon-*.svg`.
+- With a basename, React Router writes pages under
+  `build/client/print-template/` and its SPA fallback as
+  `build/client/index.html` (`__spa-fallback.html` without one); assets and
+  `public/` files land in `build/client/` itself. `buildEnd` moves the pages up,
+  so the home page replaces the fallback.
+- `check-build.ts` checked asset URLs against `/assets/`; under the base path
+  they're `/print-template/assets/`, so it now reads `BASE_PATH` too.
+- In Git Bash, `BASE_PATH=/print-template/` is rewritten to
+  `C:/Program Files/Git/print-template/` for native programs, and prerender
+  fails ("Refusing to prerender ... does not start with the basename"). Prefix
+  `MSYS_NO_PATHCONV=1`. CI (Linux) is unaffected.
+- Verified the subpath build with a local server that mimics GitHub Pages
+  (`dir/index.html`, `404.html` with a 404 for anything else): `/`,
+  `/addresses`, `/template/envelope-10` 200; `/nope` and `/deep/nope` 404
+  with the not-found page; all hydrate; favicons 200.
+- `actions/upload-pages-artifact@v4+` leaves out dotfiles, and a workflow
+  deploy never runs Jekyll, so the old `.nojekyll` step is gone.
+- The `[webkit] 404 Page` test failed once under heavy machine load (dev
+  server's first compile of the route took over 5 s); it passed 3/3 alone.
+- This worktree checked files out CRLF even after `.gitattributes` and
+  `git checkout-index --force --all`; converting the working files to LF fixed
+  `fmt:check`. `git status` still lists them as modified (stale stat), but
+  `git diff` shows nothing.
 
 ## Open questions
 
