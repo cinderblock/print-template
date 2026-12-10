@@ -161,7 +161,9 @@ locally below).
 6. [x] Checks: fmt:check, typecheck, build at root and with `BASE_PATH`
        (both pass the build check), Playwright 48 tests in Chromium,
        Firefox, and WebKit.
-7. [ ] **Current:** Cameron: push and merge? Workers cutover?
+7. [x] Cameron (2026-12-10): push and merge; stay on GitHub Pages for now.
+8. [ ] **Current:** fast-forward `master`, watch the CI and Pages deploy,
+       probe the live site.
 
 ## Findings
 
@@ -194,11 +196,8 @@ locally below).
 
 ## Open questions
 
-1. Move to Workers static assets? If yes, which hostname? (Recommendation:
-   yes, on a `tacklind.com` subdomain of Cameron's choosing; it gives a real
-   origin for canonical URLs and drops the `/print-template/` subpath.)
-2. Push `ssg-base-update` and merge to `master`? Merging deploys to GitHub
-   Pages through the new workflow.
+None. Workers cutover: not now (Cameron, 2026-12-10: stay on GitHub Pages);
+the section above stays as the recipe for later.
 
 ## Things not to do
 
