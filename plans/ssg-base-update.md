@@ -197,6 +197,17 @@ locally below).
   `fmt:check`. `git status` still lists them as modified (stale stat), but
   `git diff` shows nothing.
 
+- CI on `022d6d4` (run 48663208494) hit two GitHub-side failures, neither
+  from the code: (1) runner image `ubuntu-26.04` `20261207.23.1` had only
+  `packages.microsoft.com` in apt, so `playwright install --with-deps` failed
+  ("E: Unable to locate package fonts-unifont", and others); image
+  `20261129.15.1` works. Affects every ssg-base site's CI if it rolls out. (2)
+  Rerunning the deploy: attempt 2 "No artifacts named "github-pages" were
+  found" right after a successful upload, then attempt 3 "Multiple artifacts
+  named "github-pages" were unexpectedly found ... Artifact count is 2". Once
+  that happens, re-runs of the same run can't deploy; start a new run instead
+  (`gh workflow run ci.yml --ref master`). Run 48664579716 did, and passed.
+
 ## Open questions
 
 None. Workers cutover: not now (Cameron, 2026-12-10: stay on GitHub Pages);
