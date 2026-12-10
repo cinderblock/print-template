@@ -162,8 +162,11 @@ locally below).
        (both pass the build check), Playwright 48 tests in Chromium,
        Firefox, and WebKit.
 7. [x] Cameron (2026-12-10): push and merge; stay on GitHub Pages for now.
-8. [ ] **Current:** fast-forward `master`, watch the CI and Pages deploy,
-       probe the live site.
+8. [x] Fast-forwarded `master` to `deb4132`; CI run 48662776803 passed
+       (`ci` and `pages`). Live: `/` 200, `/nope` and `/deep/nope` 404 with
+       the not-found page, favicons under `/print-template/` 200. Pages
+       still 301s `/addresses` to `/addresses/` (its directory redirect,
+       as before), which then serves 200.
 
 ## Findings
 
